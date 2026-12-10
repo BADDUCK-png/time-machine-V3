@@ -1,0 +1,214 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>TIME MACHINE | Explore the Earth</title>
+
+  <meta name="description" content="Travel through time and explore Earth's past, present and possible future.">
+
+  <link rel="stylesheet" href="style.css">
+
+  <!-- CesiumJS -->
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Cesium.js"></script>
+
+  <link
+    href="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Widgets/widgets.css"
+    rel="stylesheet"
+  >
+
+  <script src="script.js" defer></script>
+</head>
+
+<body>
+  <main class="app">
+
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">◉</span>
+        <span>TIME MACHINE</span>
+      </div>
+
+      <div class="topbar-label">
+        EARTH THROUGH TIME
+      </div>
+    </header>
+
+    <!-- INTRODUCTION -->
+    <section class="intro">
+      <p class="eyebrow">PAST · PRESENT · FUTURE</p>
+
+      <h1>
+        Explore the <span>unknown.</span>
+      </h1>
+
+      <p class="subtitle">
+        Travel through time and discover how our planet
+        changes across generations.
+      </p>
+    </section>
+
+    <!-- 3D GLOBE -->
+    <section class="globe-section">
+
+      <div id="cesiumContainer"></div>
+
+      <!-- Globe label -->
+      <div class="globe-label">
+        <span class="live-dot"></span>
+        <span>INTERACTIVE 3D EARTH</span>
+      </div>
+
+      <!-- Location information -->
+      <div id="locationStatus" class="location-status">
+        Waiting for you to explore...
+      </div>
+
+      <!-- Future imagery loading indicator -->
+      <div id="futureLoading" class="future-loading" hidden>
+        <span class="loading-spinner"></span>
+        Preparing future imagery...
+      </div>
+
+      <!-- Imagery type indicator -->
+      <div id="imageryStatus" class="imagery-status">
+        <span class="status-dot"></span>
+        <span id="imageryStatusText">
+          PRESENT-DAY IMAGERY
+        </span>
+      </div>
+
+    </section>
+
+    <!-- TIMELINE -->
+    <section class="timeline-panel">
+
+      <div class="year-heading">
+
+        <div>
+          <p class="eyebrow">SELECTED YEAR</p>
+          <h2 id="yearDisplay">2026</h2>
+        </div>
+
+        <div class="era-label" id="eraLabel">
+          PRESENT DAY
+        </div>
+
+      </div>
+
+      <input
+        type="range"
+        id="yearSlider"
+        min="1900"
+        max="2100"
+        value="2026"
+        step="1"
+        aria-label="Select a year from 1900 to 2100"
+      >
+
+      <div class="timeline-labels">
+        <span>1900</span>
+        <span>1950</span>
+        <span>2000</span>
+        <span>2050</span>
+        <span>2100</span>
+      </div>
+
+      <div class="timeline-buttons">
+        <button id="backButton" type="button">
+          − 10 YEARS
+        </button>
+
+        <button id="playButton" type="button">
+          ▶ PLAY
+        </button>
+
+        <button id="forwardButton" type="button">
+          + 10 YEARS
+        </button>
+      </div>
+
+    </section>
+
+    <!-- YEAR INFORMATION -->
+    <section class="information-panel">
+
+      <p class="eyebrow">YOUR JOURNEY</p>
+
+      <h2 id="infoTitle">
+        The world today
+      </h2>
+
+      <p id="infoDescription">
+        Explore Earth as it is today. Select another year
+        to travel through time.
+      </p>
+
+      <p class="disclaimer" id="disclaimer">
+        Present-day mode. Imagery represents available
+        map data, not a reconstruction of every year.
+      </p>
+
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="information-panel technology-panel">
+
+      <p class="eyebrow">TIME MACHINE TECHNOLOGY</p>
+
+      <h2>Explore beyond the present.</h2>
+
+      <div class="technology-grid">
+
+        <article class="technology-item">
+          <span class="technology-icon">◉</span>
+
+          <h3>Historical Earth</h3>
+
+          <p>
+            Explore old maps and historical imagery
+            wherever suitable datasets are available.
+          </p>
+        </article>
+
+        <article class="technology-item">
+          <span class="technology-icon">✦</span>
+
+          <h3>AI Future Scenarios</h3>
+
+          <p>
+            Discover possible future landscapes
+            generated using AI.
+          </p>
+        </article>
+
+        <article class="technology-item">
+          <span class="technology-icon">◎</span>
+
+          <h3>Interactive Globe</h3>
+
+          <p>
+            Zoom into locations, explore the planet
+            and travel between different years.
+          </p>
+        </article>
+
+      </div>
+
+    </section>
+
+    <!-- FOOTER -->
+    <footer>
+      <p>TIME MACHINE © 2026</p>
+
+      <p>
+        THE FUTURE IS A POSSIBILITY, NOT A CERTAINTY.
+      </p>
+    </footer>
+
+  </main>
+</body>
+</html>
