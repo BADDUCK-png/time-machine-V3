@@ -83,6 +83,99 @@ let futureImageLayer = null;
 let imageRequestNumber = 0;
 let playInterval = null;
 
+// HISTORICAL IMAGERY
+let historicalImageLayer = null;
+let waybackReleasesPromise = null;
+
+const presentImageryLayer = viewer.imageryLayers.get(0);
+
+async function getWaybackReleases() {
+  if (!waybackReleasesPromise) {
+    waybackReleasesPromise = fetch(
+      "https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json"
+    ).then(response => {
+      if (!response.ok) {
+        throw new Error("Could not load Esri historical imagery catalogue.");
+      }
+      return response.json();
+    });
+  }
+
+  return waybackReleasesPromise;
+}
+
+async function showHistoricalImagery(year) {
+  try {
+    setImageryStatus("SEARCHING HISTORICAL SATELLITE IMAGERY...");
+
+    const catalogue = await getWaybackReleases();
+
+    const releases = Object.values(catalogue)
+      .map(item => {
+        const dateText =
+          item.releaseDateLabel ||
+          (item.itemTitle || "").match(/\d{4}-\d{2}-\d{2}/)?.[0];
+
+        return {
+          date: dateText ? new Date(dateText + "T00:00:00Z") : null,
+          url: item.itemURL
+        };
+      })
+      .filter(item =>
+        item.date &&
+        item.url &&
+        !isNaN(item.date.getTime()) &&
+        item.date.getUTCFullYear() <= year
+      )
+      .sort((a, b) => b.date - a.date);
+
+    if (!releases.length) {
+      setImageryStatus("NO HISTORICAL RELEASE FOUND FOR THIS YEAR");
+      return;
+    }
+
+    const release = releases[0];
+
+    const tileUrl = release.url
+      .replace("{level}", "{z}")
+      .replace("{row}", "{y}")
+      .replace("{col}", "{x}");
+
+    const provider = new Cesium.UrlTemplateImageryProvider({
+      url: tileUrl,
+      tilingScheme: new Cesium.WebMercatorTilingScheme(),
+      maximumLevel: 19,
+      credit: "Esri World Imagery Wayback"
+    });
+
+    const layer = viewer.imageryLayers.addImageryProvider(provider);
+
+    if (historicalImageLayer) {
+      viewer.imageryLayers.remove(historicalImageLayer);
+    }
+
+    historicalImageLayer = layer;
+    presentImageryLayer.show = false;
+
+    setImageryStatus(
+      "HISTORICAL SATELLITE IMAGERY · RELEASE " +
+      release.date.toISOString().slice(0, 10)
+    );
+
+  } catch (error) {
+    console.error("Historical imagery error:", error);
+    setImageryStatus("HISTORICAL IMAGERY ERROR: " + error.message);
+  }
+}
+
+function removeHistoricalImagery() {
+  if (historicalImageLayer) {
+    viewer.imageryLayers.remove(historicalImageLayer);
+    historicalImageLayer = null;
+  }
+
+  presentImageryLayer.show = true;
+}
 
 /* =========================================
    5. YEAR INFORMATION
