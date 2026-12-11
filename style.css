@@ -79,8 +79,22 @@ body {
 }
 
 #cesiumContainer {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  z-index: 1;
+}
+
+#historicalMapFrame {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  z-index: 3;
+  background: #080d16;
 }
 
 .globe-label {
@@ -172,24 +186,35 @@ body {
 /* AI GENERATION BUTTON */
 
 .generate-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  padding: 25px;
   text-align: center;
-  padding: 22px 10px;
+  visibility: visible;
+  opacity: 1;
 }
 
 #generateFutureButton {
-  display: inline-block;
+  display: block;
   position: relative;
   z-index: 10;
   padding: 16px 30px;
-  border: 1px solid #64d9ff;
+  border: 0;
   border-radius: 8px;
-  background: #102b40;
-  color: #ffffff;
-  font-size: 13px;
+  background: #00d9ff;
+  color: #06121c;
+  font-size: 16px;
   font-weight: bold;
   letter-spacing: 1px;
   cursor: pointer;
   transition: 0.2s;
+  visibility: visible;
+  opacity: 1;
 }
 
 #generateFutureButton:hover {
@@ -373,37 +398,10 @@ footer {
     top: 65px;
     left: 18px;
     right: auto;
+    max-width: calc(100% - 36px);
   }
 
   .timeline-buttons button {
     padding: 12px 15px;
   }
-}
-.generate-section {
-  display: flex !important;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  z-index: 9999;
-  width: 100%;
-  padding: 25px;
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-
-#generateFutureButton {
-  display: block !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  position: relative;
-  z-index: 10000;
-  padding: 16px 30px;
-  background: #00d9ff;
-  color: #06121c;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: bold;
-  cursor: pointer;
 }
