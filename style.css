@@ -379,3 +379,31 @@ footer {
     padding: 12px 15px;
   }
 }
+.generate-section {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 9999;
+  width: 100%;
+  padding: 25px;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+#generateFutureButton {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  position: relative;
+  z-index: 10000;
+  padding: 16px 30px;
+  background: #00d9ff;
+  color: #06121c;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
