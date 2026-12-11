@@ -346,3 +346,30 @@ footer {
     right: auto;
   }
 }
+
+/* AI FUTURE IMAGE BUTTON */
+
+#generateFutureButton {
+  display: block;
+  position: relative;
+  z-index: 20;
+  margin: 15px auto;
+  padding: 14px 24px;
+  border: 1px solid #55d6ff;
+  border-radius: 8px;
+  background: #102b40;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+#generateFutureButton:hover {
+  background: #174967;
+}
+
+#generateFutureButton:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
