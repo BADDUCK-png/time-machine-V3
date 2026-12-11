@@ -1,12 +1,11 @@
-
 /* =========================================
    1. CONFIGURATION
 ========================================= */
 
-// Replace with your own NEW Cesium token.
-Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6Il9URTg4enQ2NDhJb2t4bkwiLCJqdGkiOiI5MGM4NWY0MS0zMTAwLTQzYjEtYTIwOS0wNjRmMWZlMDQ4ZWMiLCJpZCI6NTY2MTIwLCJzdWIiOiJkdWNrX2ZpdmVtIiwiaXNzIjoiaHR0cHM6Ly9hcGkuY2VzaXVtLmNvbSIsImF1ZCI6IlByb2plY3QgRnV0dXJlIEdsb2JlIFYyIiwiaWF0IjoxNzk2OTAwNjUxfQ.Nh0OSOqmI3JhRy0sV5ymtqSrZH9LpF3uiXIn_81qLFQ";
+// Cesium token
+Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6Il9URTg4enQ2NDhJb2t4bkwiLCJqdGkiOiI5MGM4NWY0MS0zMTAwLTQzYjEtYTIwOS0wNjRmMWZlMDQ4ZWMiLCJzdWIiOiJkdWNrX2ZpdmVtIiwiaXNzIjoiaHR0cHM6Ly9hcGkuY2VzaXVtLmNvbSIsImF1ZCI6IlByb2plY3QgRnV0dXJlIEdsb2JlIFYyIiwiaWF0IjoxNzk2OTAwNjUxfQ.Nh0OSOqmI3JhRy0sV5ymtqSrZH9LpF3uiXIn_81qLFQ";
 
-// Your Cloudflare AI backend.
+// Cloudflare AI backend
 const BACKEND_URL =
   "https://time-machine-backend.jeghadderskole1234.workers.dev";
 
@@ -83,42 +82,65 @@ let futureImageLayer = null;
 let imageRequestNumber = 0;
 let playInterval = null;
 
-// HISTORICAL IMAGERY
+// Historical imagery
 let historicalImageLayer = null;
 let waybackReleasesPromise = null;
+let historicalRequestNumber = 0;
 
-const presentImageryLayer = viewer.imageryLayers.get(0);
+
+/* =========================================
+   5. HISTORICAL IMAGERY
+========================================= */
 
 async function getWaybackReleases() {
   if (!waybackReleasesPromise) {
     waybackReleasesPromise = fetch(
       "https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json"
-    ).then(response => {
-      if (!response.ok) {
-        throw new Error("Could not load Esri historical imagery catalogue.");
-      }
-      return response.json();
-    });
+    )
+      .then(response => {
+        if (!response.ok) {
+          throw new Error(
+            "Esri catalogue request failed (HTTP " +
+            response.status + ")."
+          );
+        }
+
+        return response.json();
+      })
+      .catch(error => {
+        waybackReleasesPromise = null;
+        throw error;
+      });
   }
 
   return waybackReleasesPromise;
 }
 
+
 async function showHistoricalImagery(year) {
+  const requestNumber = ++historicalRequestNumber;
+
   try {
-    setImageryStatus("SEARCHING HISTORICAL SATELLITE IMAGERY...");
+    setImageryStatus(
+      "LOADING HISTORICAL IMAGERY CATALOGUE..."
+    );
 
     const catalogue = await getWaybackReleases();
 
     const releases = Object.values(catalogue)
       .map(item => {
+        const title = item.itemTitle || "";
+
         const dateText =
           item.releaseDateLabel ||
-          (item.itemTitle || "").match(/\d{4}-\d{2}-\d{2}/)?.[0];
+          title.match(/\d{4}-\d{2}-\d{2}/)?.[0];
 
         return {
-          date: dateText ? new Date(dateText + "T00:00:00Z") : null,
-          url: item.itemURL
+          date: dateText
+            ? new Date(dateText + "T00:00:00Z")
+            : null,
+          url: item.itemURL,
+          title: title
         };
       })
       .filter(item =>
@@ -129,8 +151,14 @@ async function showHistoricalImagery(year) {
       )
       .sort((a, b) => b.date - a.date);
 
+    if (requestNumber !== historicalRequestNumber) {
+      return;
+    }
+
     if (!releases.length) {
-      setImageryStatus("NO HISTORICAL RELEASE FOUND FOR THIS YEAR");
+      setImageryStatus(
+        "NO ESRI WAYBACK RELEASE FOUND FOR " + year
+      );
       return;
     }
 
@@ -141,6 +169,22 @@ async function showHistoricalImagery(year) {
       .replace("{row}", "{y}")
       .replace("{col}", "{x}");
 
+    if (
+      !tileUrl.includes("{z}") ||
+      !tileUrl.includes("{y}") ||
+      !tileUrl.includes("{x}")
+    ) {
+      throw new Error(
+        "The Esri catalogue returned an unexpected tile URL."
+      );
+    }
+
+    setImageryStatus(
+      "LOADING ESRI WAYBACK RELEASE " +
+      release.date.toISOString().slice(0, 10) +
+      "..."
+    );
+
     const provider = new Cesium.UrlTemplateImageryProvider({
       url: tileUrl,
       tilingScheme: new Cesium.WebMercatorTilingScheme(),
@@ -148,37 +192,62 @@ async function showHistoricalImagery(year) {
       credit: "Esri World Imagery Wayback"
     });
 
-    const layer = viewer.imageryLayers.addImageryProvider(provider);
-
-    if (historicalImageLayer) {
-      viewer.imageryLayers.remove(historicalImageLayer);
+    if (provider.readyPromise) {
+      await provider.readyPromise;
     }
 
-    historicalImageLayer = layer;
-    presentImageryLayer.show = false;
+    if (requestNumber !== historicalRequestNumber) {
+      return;
+    }
+
+    const newLayer =
+      viewer.imageryLayers.addImageryProvider(provider, 1);
+
+    if (historicalImageLayer) {
+      viewer.imageryLayers.remove(
+        historicalImageLayer,
+        true
+      );
+    }
+
+    historicalImageLayer = newLayer;
 
     setImageryStatus(
-      "HISTORICAL SATELLITE IMAGERY · RELEASE " +
-      release.date.toISOString().slice(0, 10)
+      "ESRI WAYBACK RELEASE · " +
+      release.date.toISOString().slice(0, 10) +
+      " (RELEASE DATE, NOT NECESSARILY PHOTO DATE)"
     );
 
   } catch (error) {
+    if (requestNumber !== historicalRequestNumber) {
+      return;
+    }
+
     console.error("Historical imagery error:", error);
-    setImageryStatus("HISTORICAL IMAGERY ERROR: " + error.message);
+
+    setImageryStatus(
+      "HISTORICAL IMAGERY ERROR: " + error.message
+    );
   }
 }
+
 
 function removeHistoricalImagery() {
+  historicalRequestNumber++;
+
   if (historicalImageLayer) {
-    viewer.imageryLayers.remove(historicalImageLayer);
+    viewer.imageryLayers.remove(
+      historicalImageLayer,
+      true
+    );
+
     historicalImageLayer = null;
   }
-
-  presentImageryLayer.show = true;
 }
 
+
 /* =========================================
-   5. YEAR INFORMATION
+   6. YEAR INFORMATION
 ========================================= */
 
 function getYearInformation(year) {
@@ -237,7 +306,7 @@ function getYearInformation(year) {
     title: "A possible Earth",
     description:
       "Imagine a planet with different cities, new technologies " +
-        "and changing environments.",
+      "and changing environments.",
     note:
       "Illustrative future scenario. Not an actual photograph or prediction."
   };
@@ -245,15 +314,15 @@ function getYearInformation(year) {
 
 
 /* =========================================
-   6. STATUS HELPERS
+   7. STATUS HELPERS
 ========================================= */
 
 function setImageryStatus(message) {
   imageryStatusText.textContent = message;
 }
 
-function setLoading(isLoading) {
 
+function setLoading(isLoading) {
   futureLoading.hidden = !isLoading;
 
   generateFutureButton.disabled = isLoading;
@@ -265,12 +334,10 @@ function setLoading(isLoading) {
 
 
 /* =========================================
-   7. REMOVE OLD FUTURE IMAGE
+   8. REMOVE OLD FUTURE IMAGE
 ========================================= */
 
 function removeFutureImage() {
-
-  // Cancel the display of any outdated request.
   imageRequestNumber++;
 
   if (futureImageLayer) {
@@ -283,11 +350,14 @@ function removeFutureImage() {
 
 
 /* =========================================
-   8. IMAGE GEOGRAPHIC AREA
+   9. IMAGE GEOGRAPHIC AREA
 ========================================= */
 
-function calculateImageRectangle(latitude, longitude, height) {
-
+function calculateImageRectangle(
+  latitude,
+  longitude,
+  height
+) {
   const halfLatitude = Math.min(
     0.75,
     Math.max(0.015, height / 111000 * 0.18)
@@ -303,11 +373,25 @@ function calculateImageRectangle(latitude, longitude, height) {
     halfLatitude / safeCosine
   );
 
-  const west = Math.max(-180, longitude - halfLongitude);
-  const east = Math.min(180, longitude + halfLongitude);
+  const west = Math.max(
+    -180,
+    longitude - halfLongitude
+  );
 
-  const south = Math.max(-85, latitude - halfLatitude);
-  const north = Math.min(85, latitude + halfLatitude);
+  const east = Math.min(
+    180,
+    longitude + halfLongitude
+  );
+
+  const south = Math.max(
+    -85,
+    latitude - halfLatitude
+  );
+
+  const north = Math.min(
+    85,
+    latitude + halfLatitude
+  );
 
   return Cesium.Rectangle.fromDegrees(
     west,
@@ -319,11 +403,10 @@ function calculateImageRectangle(latitude, longitude, height) {
 
 
 /* =========================================
-   9. FIND LOCATION UNDER SCREEN CENTRE
+   10. FIND LOCATION UNDER SCREEN CENTRE
 ========================================= */
 
 function detectCameraLocation() {
-
   const canvas = viewer.scene.canvas;
 
   const screenCenter = new Cesium.Cartesian2(
@@ -381,11 +464,10 @@ function detectCameraLocation() {
 
 
 /* =========================================
-   10. GENERATE FUTURE IMAGE
+   11. GENERATE FUTURE IMAGE
 ========================================= */
 
 async function generateFutureImage() {
-
   const selectedYear = Number(yearSlider.value);
 
   if (selectedYear < FUTURE_START_YEAR) {
@@ -429,8 +511,6 @@ async function generateFutureImage() {
   setImageryStatus("CONTACTING AI BACKEND...");
 
   try {
-
-    // Ask Cloudflare for the image.
     const requestUrl = new URL(
       BACKEND_URL + "/generate"
     );
@@ -455,7 +535,6 @@ async function generateFutureImage() {
       );
     }
 
-    // Ignore an outdated request.
     if (requestNumber !== imageRequestNumber) {
       return;
     }
@@ -466,7 +545,6 @@ async function generateFutureImage() {
         : "LOADING NEW AI IMAGE..."
     );
 
-    // Load the actual generated image.
     const provider =
       await Cesium.SingleTileImageryProvider.fromUrl(
         data.imageUrl,
@@ -479,7 +557,6 @@ async function generateFutureImage() {
       return;
     }
 
-    // Display it on the Earth.
     futureImageLayer =
       viewer.imageryLayers.addImageryProvider(provider);
 
@@ -491,7 +568,6 @@ async function generateFutureImage() {
     );
 
   } catch (error) {
-
     console.error("Future image error:", error);
 
     if (requestNumber === imageRequestNumber) {
@@ -501,7 +577,6 @@ async function generateFutureImage() {
     }
 
   } finally {
-
     if (requestNumber === imageRequestNumber) {
       setLoading(false);
     }
@@ -510,11 +585,10 @@ async function generateFutureImage() {
 
 
 /* =========================================
-   11. UPDATE YEAR
+   12. UPDATE YEAR
 ========================================= */
 
 function updateYear() {
-  console.log("YEAR SLIDER WORKING");
   const year = Number(yearSlider.value);
 
   yearDisplay.textContent = year;
@@ -531,25 +605,28 @@ function updateYear() {
 
   if (year >= 2014 && year <= 2026) {
     showHistoricalImagery(year);
+
   } else if (year < 2014) {
-    setImageryStatus("OLDER HISTORICAL MAPS COMING NEXT");
+    setImageryStatus(
+      "ESRI WAYBACK STARTS IN 2014 · OLDER MAPS NOT CONNECTED YET"
+    );
+
   } else {
-    setImageryStatus("READY · GENERATE FUTURE VIEW");
+    setImageryStatus(
+      "READY · GENERATE FUTURE VIEW"
+    );
   }
 }
 
 
 /* =========================================
-   12. TIMELINE BUTTONS
+   13. TIMELINE BUTTONS
 ========================================= */
 
-yearSlider.addEventListener("input", () => {
-  console.warn("SLIDER EVENT FIRED");
-  updateYear();
-});
+yearSlider.addEventListener("input", updateYear);
 
-backButton.addEventListener("click", function () {
 
+backButton.addEventListener("click", function() {
   yearSlider.value = Math.max(
     1900,
     Number(yearSlider.value) - 10
@@ -558,8 +635,8 @@ backButton.addEventListener("click", function () {
   updateYear();
 });
 
-forwardButton.addEventListener("click", function () {
 
+forwardButton.addEventListener("click", function() {
   yearSlider.value = Math.min(
     2100,
     Number(yearSlider.value) + 10
@@ -570,13 +647,12 @@ forwardButton.addEventListener("click", function () {
 
 
 /* =========================================
-   13. PLAY AND PAUSE
+   14. PLAY AND PAUSE
 ========================================= */
 
-playButton.addEventListener("click", function () {
+playButton.addEventListener("click", function() {
 
   if (playInterval !== null) {
-
     clearInterval(playInterval);
     playInterval = null;
 
@@ -586,12 +662,10 @@ playButton.addEventListener("click", function () {
 
   playButton.textContent = "Ⅱ PAUSE";
 
-  playInterval = setInterval(function () {
-
+  playInterval = setInterval(function() {
     const year = Number(yearSlider.value);
 
     if (year >= 2100) {
-
       clearInterval(playInterval);
       playInterval = null;
 
@@ -608,7 +682,7 @@ playButton.addEventListener("click", function () {
 
 
 /* =========================================
-   14. BUTTON EVENT
+   15. BUTTON EVENT
 ========================================= */
 
 generateFutureButton.addEventListener(
@@ -618,7 +692,7 @@ generateFutureButton.addEventListener(
 
 
 /* =========================================
-   15. INITIALIZE
+   16. INITIALIZE
 ========================================= */
 
 updateYear();
