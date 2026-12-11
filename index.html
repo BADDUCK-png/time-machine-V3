@@ -11,13 +11,12 @@
 
   <link rel="stylesheet" href="style.css">
 
-  <!-- CesiumJS -->
-  <script src="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Cesium.js"></script>
-
   <link
     href="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Widgets/widgets.css"
     rel="stylesheet"
   >
+
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.147/Build/Cesium/Cesium.js"></script>
 
   <script src="script.js" defer></script>
 </head>
@@ -25,7 +24,6 @@
 <body>
   <main class="app">
 
-    <!-- HEADER -->
     <header class="topbar">
       <div class="brand">
         <span class="brand-icon">◉</span>
@@ -37,7 +35,6 @@
       </div>
     </header>
 
-    <!-- INTRODUCTION -->
     <section class="intro">
       <p class="eyebrow">PAST · PRESENT · FUTURE</p>
 
@@ -51,31 +48,20 @@
       </p>
     </section>
 
-    <!-- 3D GLOBE -->
+    <!-- 3D EARTH -->
     <section class="globe-section">
 
       <div id="cesiumContainer"></div>
 
-      <!-- Globe label -->
       <div class="globe-label">
         <span class="live-dot"></span>
-        <span>INTERACTIVE 3D EARTH</span>
+        INTERACTIVE 3D EARTH
       </div>
 
-      <!-- Location information -->
       <div id="locationStatus" class="location-status">
-        Waiting for you to explore...
-      </div>
-<button id="generateFutureButton">
-  GENERATE FUTURE VIEW
-</button>
-      <!-- Future imagery loading indicator -->
-      <div id="futureLoading" class="future-loading" hidden>
-        <span class="loading-spinner"></span>
-        Preparing future imagery...
+        Finding location...
       </div>
 
-      <!-- Imagery type indicator -->
       <div id="imageryStatus" class="imagery-status">
         <span class="status-dot"></span>
         <span id="imageryStatusText">
@@ -83,13 +69,29 @@
         </span>
       </div>
 
+      <div id="futureLoading" class="future-loading" hidden>
+        <span class="loading-spinner"></span>
+        Preparing future imagery...
+      </div>
+
     </section>
+
+    <!-- GENERATE BUTTON -->
+    <div class="generate-section">
+      <button id="generateFutureButton" type="button">
+        ✦ GENERATE FUTURE VIEW
+      </button>
+
+      <p>
+        Select a future year, zoom into any location and generate
+        an AI-created future scenario.
+      </p>
+    </div>
 
     <!-- TIMELINE -->
     <section class="timeline-panel">
 
       <div class="year-heading">
-
         <div>
           <p class="eyebrow">SELECTED YEAR</p>
           <h2 id="yearDisplay">2026</h2>
@@ -98,7 +100,6 @@
         <div class="era-label" id="eraLabel">
           PRESENT DAY
         </div>
-
       </div>
 
       <input
@@ -108,7 +109,7 @@
         max="2100"
         value="2026"
         step="1"
-        aria-label="Select a year from 1900 to 2100"
+        aria-label="Select a year"
       >
 
       <div class="timeline-labels">
@@ -140,9 +141,7 @@
 
       <p class="eyebrow">YOUR JOURNEY</p>
 
-      <h2 id="infoTitle">
-        The world today
-      </h2>
+      <h2 id="infoTitle">The world today</h2>
 
       <p id="infoDescription">
         Explore Earth as it is today. Select another year
@@ -150,13 +149,12 @@
       </p>
 
       <p class="disclaimer" id="disclaimer">
-        Present-day mode. Imagery represents available
-        map data, not a reconstruction of every year.
+        Present-day mode. Imagery represents available map data.
       </p>
 
     </section>
 
-    <!-- HOW IT WORKS -->
+    <!-- TECHNOLOGY -->
     <section class="information-panel technology-panel">
 
       <p class="eyebrow">TIME MACHINE TECHNOLOGY</p>
@@ -167,48 +165,36 @@
 
         <article class="technology-item">
           <span class="technology-icon">◉</span>
-
           <h3>Historical Earth</h3>
-
           <p>
-            Explore old maps and historical imagery
-            wherever suitable datasets are available.
+            Explore old maps and historical imagery wherever
+            suitable datasets are available.
           </p>
         </article>
 
         <article class="technology-item">
           <span class="technology-icon">✦</span>
-
           <h3>AI Future Scenarios</h3>
-
           <p>
-            Discover possible future landscapes
-            generated using AI.
+            Discover possible future landscapes generated using AI.
           </p>
         </article>
 
         <article class="technology-item">
           <span class="technology-icon">◎</span>
-
           <h3>Interactive Globe</h3>
-
           <p>
-            Zoom into locations, explore the planet
-            and travel between different years.
+            Zoom into locations, explore the planet and travel
+            between different years.
           </p>
         </article>
 
       </div>
-
     </section>
 
-    <!-- FOOTER -->
     <footer>
       <p>TIME MACHINE © 2026</p>
-
-      <p>
-        THE FUTURE IS A POSSIBILITY, NOT A CERTAINTY.
-      </p>
+      <p>THE FUTURE IS A POSSIBILITY, NOT A CERTAINTY.</p>
     </footer>
 
   </main>
