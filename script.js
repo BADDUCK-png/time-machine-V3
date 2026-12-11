@@ -514,6 +514,7 @@ async function generateFutureImage() {
 ========================================= */
 
 function updateYear() {
+  console.log("YEAR SLIDER WORKING");
   const year = Number(yearSlider.value);
 
   yearDisplay.textContent = year;
