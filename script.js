@@ -514,7 +514,6 @@ async function generateFutureImage() {
 ========================================= */
 
 function updateYear() {
-
   const year = Number(yearSlider.value);
 
   yearDisplay.textContent = year;
@@ -527,20 +526,14 @@ function updateYear() {
   disclaimer.textContent = information.note;
 
   removeFutureImage();
+  removeHistoricalImagery();
 
-  if (year <= 2026) {
-
-    setImageryStatus(
-      year < 2000
-        ? "HISTORICAL MODE · DATA NOT CONNECTED"
-        : "PRESENT-DAY IMAGERY"
-    );
-
+  if (year >= 2014 && year <= 2026) {
+    showHistoricalImagery(year);
+  } else if (year < 2014) {
+    setImageryStatus("OLDER HISTORICAL MAPS COMING NEXT");
   } else {
-
-    setImageryStatus(
-      "READY · GENERATE FUTURE VIEW"
-    );
+    setImageryStatus("READY · GENERATE FUTURE VIEW");
   }
 }
 
