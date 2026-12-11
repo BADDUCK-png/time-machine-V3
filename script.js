@@ -1,10 +1,22 @@
 
 /* =========================================
-   1. CESIUM SETUP
+   1. CONFIGURATION
 ========================================= */
 
-// Put your NEW Cesium token here.
+// Replace with your own NEW Cesium token.
 Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6Il9URTg4enQ2NDhJb2t4bkwiLCJqdGkiOiI5MGM4NWY0MS0zMTAwLTQzYjEtYTIwOS0wNjRmMWZlMDQ4ZWMiLCJpZCI6NTY2MTIwLCJzdWIiOiJkdWNrX2ZpdmVtIiwiaXNzIjoiaHR0cHM6Ly9hcGkuY2VzaXVtLmNvbSIsImF1ZCI6IlByb2plY3QgRnV0dXJlIEdsb2JlIFYyIiwiaWF0IjoxNzk2OTAwNjUxfQ.Nh0OSOqmI3JhRy0sV5ymtqSrZH9LpF3uiXIn_81qLFQ";
+
+// Your Cloudflare AI backend.
+const BACKEND_URL =
+  "https://time-machine-backend.jeghadderskole1234.workers.dev";
+
+const FUTURE_START_YEAR = 2027;
+const CLOSE_UP_HEIGHT = 1500000;
+
+
+/* =========================================
+   2. CESIUM EARTH
+========================================= */
 
 const viewer = new Cesium.Viewer("cesiumContainer", {
   terrain: Cesium.Terrain.fromWorldTerrain(),
@@ -30,17 +42,9 @@ cameraController.enableLook = true;
 
 viewer.scene.globe.enableLighting = true;
 
-viewer.camera.flyTo({
-  destination: Cesium.Cartesian3.fromDegrees(
-    10, 25, 20000000
-  ),
-  duration: 2,
-  complete: detectCameraLocation
-});
-
 
 /* =========================================
-   2. HTML ELEMENTS
+   3. HTML ELEMENTS
 ========================================= */
 
 const yearSlider = document.getElementById("yearSlider");
@@ -71,22 +75,17 @@ const generateFutureButton =
 
 
 /* =========================================
-   3. BACKEND SETTINGS
+   4. STATE
 ========================================= */
 
-const BACKEND_URL =
-  "https://time-machine-backend.jeghadderskole1234.workers.dev";
-
-const FUTURE_START_YEAR = 2027;
-const CLOSE_UP_HEIGHT = 1500000;
-
-let futureImageLayer = null;
 let lastCameraView = null;
+let futureImageLayer = null;
 let imageRequestNumber = 0;
+let playInterval = null;
 
 
 /* =========================================
-   4. YEAR INFORMATION
+   5. YEAR INFORMATION
 ========================================= */
 
 function getYearInformation(year) {
@@ -112,8 +111,7 @@ function getYearInformation(year) {
         "The second half of the twentieth century brought major " +
         "changes in urban development, transport, technology and population.",
       note:
-        "Historical overview only. This is not automatically " +
-        "a historical satellite image."
+        "Historical overview only. This is not automatically a historical satellite image."
     };
   }
 
@@ -125,7 +123,7 @@ function getYearInformation(year) {
         "Explore the modern Earth. Cities, infrastructure, " +
         "technology and human activity continue to transform our planet.",
       note:
-        "Present-day mode. Imagery comes from the configured Cesium services."
+        "Present-day mode. Imagery comes from configured Cesium services."
     };
   }
 
@@ -147,37 +145,39 @@ function getYearInformation(year) {
     description:
       "Imagine a planet with different cities, new technologies " +
         "and changing environments.",
-      note:
-        "Illustrative future scenario. Not an actual photograph or prediction."
+    note:
+      "Illustrative future scenario. Not an actual photograph or prediction."
   };
 }
 
 
 /* =========================================
-   5. STATUS AND IMAGE HELPERS
+   6. STATUS HELPERS
 ========================================= */
 
 function setImageryStatus(message) {
-  if (imageryStatusText) {
-    imageryStatusText.textContent = message;
-  }
+  imageryStatusText.textContent = message;
 }
 
 function setLoading(isLoading) {
-  if (futureLoading) {
-    futureLoading.hidden = !isLoading;
-  }
 
-  if (generateFutureButton) {
-    generateFutureButton.disabled = isLoading;
-    generateFutureButton.textContent = isLoading
-      ? "GENERATING..."
-      : "GENERATE FUTURE VIEW";
-  }
+  futureLoading.hidden = !isLoading;
+
+  generateFutureButton.disabled = isLoading;
+
+  generateFutureButton.textContent = isLoading
+    ? "GENERATING..."
+    : "✦ GENERATE FUTURE VIEW";
 }
+
+
+/* =========================================
+   7. REMOVE OLD FUTURE IMAGE
+========================================= */
 
 function removeFutureImage() {
 
+  // Cancel the display of any outdated request.
   imageRequestNumber++;
 
   if (futureImageLayer) {
@@ -190,7 +190,7 @@ function removeFutureImage() {
 
 
 /* =========================================
-   6. IMAGE COVERAGE
+   8. IMAGE GEOGRAPHIC AREA
 ========================================= */
 
 function calculateImageRectangle(latitude, longitude, height) {
@@ -217,13 +217,16 @@ function calculateImageRectangle(latitude, longitude, height) {
   const north = Math.min(85, latitude + halfLatitude);
 
   return Cesium.Rectangle.fromDegrees(
-    west, south, east, north
+    west,
+    south,
+    east,
+    north
   );
 }
 
 
 /* =========================================
-   7. DETECT THE CENTRE OF THE GLOBE
+   9. FIND LOCATION UNDER SCREEN CENTRE
 ========================================= */
 
 function detectCameraLocation() {
@@ -249,12 +252,11 @@ function detectCameraLocation() {
   }
 
   if (!worldPosition) {
-    if (locationStatus) {
-      locationStatus.textContent =
-        "Point the camera towards the Earth.";
-    }
-
     lastCameraView = null;
+
+    locationStatus.textContent =
+      "Point the camera towards the Earth.";
+
     return;
   }
 
@@ -276,23 +278,17 @@ function detectCameraLocation() {
     height
   };
 
-  if (locationStatus) {
-    locationStatus.textContent =
-      "Location: " +
-      latitude.toFixed(3) + "°, " +
-      longitude.toFixed(3) + "°" +
-      " | Altitude: " +
-      (height / 1000).toFixed(1) + " km";
-  }
+  locationStatus.textContent =
+    "Location: " +
+    latitude.toFixed(3) + "°, " +
+    longitude.toFixed(3) + "°" +
+    " | Altitude: " +
+    (height / 1000).toFixed(1) + " km";
 }
-
-viewer.camera.moveEnd.addEventListener(
-  detectCameraLocation
-);
 
 
 /* =========================================
-   8. GENERATE OR RETRIEVE FUTURE IMAGE
+   10. GENERATE FUTURE IMAGE
 ========================================= */
 
 async function generateFutureImage() {
@@ -306,13 +302,11 @@ async function generateFutureImage() {
     return;
   }
 
-  if (!lastCameraView) {
-    detectCameraLocation();
-  }
+  detectCameraLocation();
 
   if (!lastCameraView) {
     setImageryStatus(
-      "MOVE THE GLOBE TO A LOCATION FIRST"
+      "POINT THE GLOBE TOWARDS EARTH"
     );
     return;
   }
@@ -343,6 +337,7 @@ async function generateFutureImage() {
 
   try {
 
+    // Ask Cloudflare for the image.
     const requestUrl = new URL(
       BACKEND_URL + "/generate"
     );
@@ -355,7 +350,7 @@ async function generateFutureImage() {
 
     if (!response.ok) {
       throw new Error(
-        "Backend error: " + response.status
+        "Backend returned HTTP " + response.status
       );
     }
 
@@ -363,20 +358,22 @@ async function generateFutureImage() {
 
     if (!data.success || !data.imageUrl) {
       throw new Error(
-        data.error || "The backend did not return an image."
+        data.error || "No image URL was returned."
       );
     }
 
+    // Ignore an outdated request.
     if (requestNumber !== imageRequestNumber) {
       return;
     }
 
     setImageryStatus(
       data.cached
-        ? "SAVED IMAGE FOUND · LOADING..."
-        : "NEW AI IMAGE CREATED · LOADING..."
+        ? "LOADING SAVED IMAGE..."
+        : "LOADING NEW AI IMAGE..."
     );
 
+    // Load the actual generated image.
     const provider =
       await Cesium.SingleTileImageryProvider.fromUrl(
         data.imageUrl,
@@ -389,13 +386,14 @@ async function generateFutureImage() {
       return;
     }
 
+    // Display it on the Earth.
     futureImageLayer =
       viewer.imageryLayers.addImageryProvider(provider);
 
     futureImageLayer.alpha = 0.9;
 
     setImageryStatus(
-      (data.cached ? "CACHED IMAGE" : "NEW AI IMAGE") +
+      (data.cached ? "SAVED AI IMAGE" : "NEW AI IMAGE") +
       " · " + selectedYear
     );
 
@@ -405,7 +403,7 @@ async function generateFutureImage() {
 
     if (requestNumber === imageRequestNumber) {
       setImageryStatus(
-        "IMAGE ERROR · CHECK CONSOLE"
+        "ERROR: " + error.message
       );
     }
 
@@ -419,7 +417,7 @@ async function generateFutureImage() {
 
 
 /* =========================================
-   9. UPDATE THE SELECTED YEAR
+   11. UPDATE YEAR
 ========================================= */
 
 function updateYear() {
@@ -435,28 +433,27 @@ function updateYear() {
   infoDescription.textContent = information.description;
   disclaimer.textContent = information.note;
 
-  // Remove the previous image when the year changes.
   removeFutureImage();
 
   if (year <= 2026) {
 
     setImageryStatus(
       year < 2000
-        ? "HISTORICAL MODE · DATA NOT YET CONNECTED"
+        ? "HISTORICAL MODE · DATA NOT CONNECTED"
         : "PRESENT-DAY IMAGERY"
     );
 
   } else {
 
     setImageryStatus(
-      "READY · CLICK GENERATE FUTURE VIEW"
+      "READY · GENERATE FUTURE VIEW"
     );
   }
 }
 
 
 /* =========================================
-   10. TIMELINE CONTROLS
+   12. TIMELINE BUTTONS
 ========================================= */
 
 yearSlider.addEventListener("input", updateYear);
@@ -483,10 +480,8 @@ forwardButton.addEventListener("click", function () {
 
 
 /* =========================================
-   11. PLAY AND PAUSE
+   13. PLAY AND PAUSE
 ========================================= */
-
-let playInterval = null;
 
 playButton.addEventListener("click", function () {
 
@@ -515,6 +510,7 @@ playButton.addEventListener("click", function () {
     }
 
     yearSlider.value = year + 1;
+
     updateYear();
 
   }, 150);
@@ -522,7 +518,7 @@ playButton.addEventListener("click", function () {
 
 
 /* =========================================
-   12. GENERATE BUTTON
+   14. BUTTON EVENT
 ========================================= */
 
 generateFutureButton.addEventListener(
@@ -532,8 +528,21 @@ generateFutureButton.addEventListener(
 
 
 /* =========================================
-   13. INITIALIZE WEBSITE
+   15. INITIALIZE
 ========================================= */
 
 updateYear();
-detectCameraLocation();
+
+viewer.camera.flyTo({
+  destination: Cesium.Cartesian3.fromDegrees(
+    10,
+    25,
+    20000000
+  ),
+  duration: 2,
+  complete: detectCameraLocation
+});
+
+viewer.camera.moveEnd.addEventListener(
+  detectCameraLocation
+);
