@@ -1,11 +1,12 @@
+
 /* =========================================
    1. CONFIGURATION
 ========================================= */
 
-// Cesium token
-Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6Il9URTg4enQ2NDhJb2t4bkwiLCJqdGkiOiI5MGM4NWY0MS0zMTAwLTQzYjEtYTIwOS0wNjRmMWZlMDQ4ZWMiLCJzdWIiOiJkdWNrX2ZpdmVtIiwiaXNzIjoiaHR0cHM6Ly9hcGkuY2VzaXVtLmNvbSIsImF1ZCI6IlByb2plY3QgRnV0dXJlIEdsb2JlIFYyIiwiaWF0IjoxNzk2OTAwNjUxfQ.Nh0OSOqmI3JhRy0sV5ymtqSrZH9LpF3uiXIn_81qLFQ";
+// Your existing Cesium token.
+Cesium.Ion.defaultAccessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6Il9URTg4enQ2NDhJb2t4bkwiLCJqdGkiOiI5MGM4NWY0MS0zMTAwLTQzYjEtYTIwOS0wNjRmMWZlMDQ4ZWMiLCJpZCI6NTY2MTIwLCJzdWIiOiJkdWNrX2ZpdmVtIiwiaXNzIjoiaHR0cHM6Ly9hcGkuY2VzaXVtLmNvbSIsImF1ZCI6IlByb2plY3QgRnV0dXJlIEdsb2JlIFYyIiwiaWF0IjoxNzk2OTAwNjUxfQ.Nh0OSOqmI3JhRy0sV5ymtqSrZH9LpF3uiXIn_81qLFQ";
 
-// Cloudflare AI backend
+// Your Cloudflare AI backend.
 const BACKEND_URL =
   "https://time-machine-backend.jeghadderskole1234.workers.dev";
 
@@ -72,6 +73,9 @@ const imageryStatusText =
 const generateFutureButton =
   document.getElementById("generateFutureButton");
 
+const historicalMapFrame =
+  document.getElementById("historicalMapFrame");
+
 
 /* =========================================
    4. STATE
@@ -82,35 +86,37 @@ let futureImageLayer = null;
 let imageRequestNumber = 0;
 let playInterval = null;
 
-// Historical imagery
+// Historical satellite imagery
 let historicalImageLayer = null;
 let waybackReleasesPromise = null;
 let historicalRequestNumber = 0;
 
+// OpenHistoricalMap
+let historicalMapTimer = null;
+let historicalMapRequestNumber = 0;
+
 
 /* =========================================
-   5. HISTORICAL IMAGERY
+   5. ESRI HISTORICAL IMAGERY
 ========================================= */
 
 async function getWaybackReleases() {
   if (!waybackReleasesPromise) {
     waybackReleasesPromise = fetch(
       "https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json"
-    )
-      .then(response => {
-        if (!response.ok) {
-          throw new Error(
-            "Esri catalogue request failed (HTTP " +
-            response.status + ")."
-          );
-        }
+    ).then(response => {
+      if (!response.ok) {
+        throw new Error(
+          "Esri catalogue request failed (HTTP " +
+          response.status + ")."
+        );
+      }
 
-        return response.json();
-      })
-      .catch(error => {
-        waybackReleasesPromise = null;
-        throw error;
-      });
+      return response.json();
+    }).catch(error => {
+      waybackReleasesPromise = null;
+      throw error;
+    });
   }
 
   return waybackReleasesPromise;
@@ -247,7 +253,92 @@ function removeHistoricalImagery() {
 
 
 /* =========================================
-   6. YEAR INFORMATION
+   6. OPENHISTORICALMAP · 1900–2013
+========================================= */
+
+function showHistoricalMap(year) {
+  const requestNumber = ++historicalMapRequestNumber;
+
+  if (historicalMapTimer !== null) {
+    clearTimeout(historicalMapTimer);
+  }
+
+  setImageryStatus(
+    "PREPARING HISTORICAL MAP · " + year + "..."
+  );
+
+  const view = lastCameraView || {
+    latitude: 25,
+    longitude: 10,
+    height: 20000000
+  };
+
+  const zoom = Math.max(
+    1,
+    Math.min(
+      18,
+      Math.round(
+        Math.log2(
+          40075016 / Math.max(1000, view.height * 2)
+        )
+      )
+    )
+  );
+
+  const latitude = Math.max(
+    -85,
+    Math.min(85, view.latitude)
+  );
+
+  const longitude = Math.max(
+    -180,
+    Math.min(180, view.longitude)
+  );
+
+  const mapUrl =
+    "https://embed.openhistoricalmap.org/" +
+    "#map=" + zoom + "/" + latitude + "/" + longitude +
+    "&date=" + year +
+    "&layer=O" +
+    "&projection=globe" +
+    "&language=en";
+
+  historicalMapFrame.style.display = "block";
+  locationStatus.style.display = "none";
+
+  // Avoid reloading the map repeatedly while dragging the slider.
+  historicalMapTimer = setTimeout(() => {
+    if (requestNumber !== historicalMapRequestNumber) {
+      return;
+    }
+
+    historicalMapFrame.src = mapUrl;
+
+    setImageryStatus(
+      "HISTORICAL MAP · " + year + " · OPENHISTORICALMAP"
+    );
+
+  }, 350);
+}
+
+
+function removeHistoricalMap() {
+  historicalMapRequestNumber++;
+
+  if (historicalMapTimer !== null) {
+    clearTimeout(historicalMapTimer);
+    historicalMapTimer = null;
+  }
+
+  historicalMapFrame.style.display = "none";
+  historicalMapFrame.removeAttribute("src");
+
+  locationStatus.style.display = "block";
+}
+
+
+/* =========================================
+   7. YEAR INFORMATION
 ========================================= */
 
 function getYearInformation(year) {
@@ -260,8 +351,8 @@ function getYearInformation(year) {
         "Explore the early twentieth century. Cities, transport, " +
         "technology and landscapes were very different from today.",
       note:
-        "Historical overview only. Historical maps and photographs " +
-        "will be added as suitable datasets become available."
+        "Historical map from OpenHistoricalMap. Feature coverage and " +
+        "historical dates vary by location; this is not an aerial photograph."
     };
   }
 
@@ -273,7 +364,21 @@ function getYearInformation(year) {
         "The second half of the twentieth century brought major " +
         "changes in urban development, transport, technology and population.",
       note:
-        "Historical overview only. This is not automatically a historical satellite image."
+        "Historical map from OpenHistoricalMap. Feature coverage and " +
+        "historical dates vary by location; this is not an aerial photograph."
+    };
+  }
+
+  if (year < 2014) {
+    return {
+      era: "EARLY 21ST CENTURY",
+      title: "A connected world",
+      description:
+        "Explore the early twenty-first century through historical " +
+        "map features such as roads, buildings and place names.",
+      note:
+        "Historical map from OpenHistoricalMap. Feature coverage and " +
+        "historical dates vary by location; this is not an aerial photograph."
     };
   }
 
@@ -314,7 +419,7 @@ function getYearInformation(year) {
 
 
 /* =========================================
-   7. STATUS HELPERS
+   8. STATUS HELPERS
 ========================================= */
 
 function setImageryStatus(message) {
@@ -334,7 +439,7 @@ function setLoading(isLoading) {
 
 
 /* =========================================
-   8. REMOVE OLD FUTURE IMAGE
+   9. REMOVE OLD FUTURE IMAGE
 ========================================= */
 
 function removeFutureImage() {
@@ -350,7 +455,7 @@ function removeFutureImage() {
 
 
 /* =========================================
-   9. IMAGE GEOGRAPHIC AREA
+   10. IMAGE GEOGRAPHIC AREA
 ========================================= */
 
 function calculateImageRectangle(
@@ -403,7 +508,7 @@ function calculateImageRectangle(
 
 
 /* =========================================
-   10. FIND LOCATION UNDER SCREEN CENTRE
+   11. FIND LOCATION UNDER SCREEN CENTRE
 ========================================= */
 
 function detectCameraLocation() {
@@ -464,7 +569,7 @@ function detectCameraLocation() {
 
 
 /* =========================================
-   11. GENERATE FUTURE IMAGE
+   12. GENERATE FUTURE IMAGE
 ========================================= */
 
 async function generateFutureImage() {
@@ -585,7 +690,7 @@ async function generateFutureImage() {
 
 
 /* =========================================
-   12. UPDATE YEAR
+   13. UPDATE YEAR
 ========================================= */
 
 function updateYear() {
@@ -602,14 +707,13 @@ function updateYear() {
 
   removeFutureImage();
   removeHistoricalImagery();
+  removeHistoricalMap();
 
-  if (year >= 2014 && year <= 2026) {
+  if (year < 2014) {
+    showHistoricalMap(year);
+
+  } else if (year <= 2026) {
     showHistoricalImagery(year);
-
-  } else if (year < 2014) {
-    setImageryStatus(
-      "ESRI WAYBACK STARTS IN 2014 · OLDER MAPS NOT CONNECTED YET"
-    );
 
   } else {
     setImageryStatus(
@@ -620,7 +724,7 @@ function updateYear() {
 
 
 /* =========================================
-   13. TIMELINE BUTTONS
+   14. TIMELINE BUTTONS
 ========================================= */
 
 yearSlider.addEventListener("input", updateYear);
@@ -647,7 +751,7 @@ forwardButton.addEventListener("click", function() {
 
 
 /* =========================================
-   14. PLAY AND PAUSE
+   15. PLAY AND PAUSE
 ========================================= */
 
 playButton.addEventListener("click", function() {
@@ -682,7 +786,7 @@ playButton.addEventListener("click", function() {
 
 
 /* =========================================
-   15. BUTTON EVENT
+   16. FUTURE IMAGE BUTTON
 ========================================= */
 
 generateFutureButton.addEventListener(
@@ -692,7 +796,7 @@ generateFutureButton.addEventListener(
 
 
 /* =========================================
-   16. INITIALIZE
+   17. INITIALIZE
 ========================================= */
 
 updateYear();
