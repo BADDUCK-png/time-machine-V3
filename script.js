@@ -543,7 +543,10 @@ function updateYear() {
    12. TIMELINE BUTTONS
 ========================================= */
 
-yearSlider.addEventListener("input", updateYear);
+yearSlider.addEventListener("input", () => {
+  console.warn("SLIDER EVENT FIRED");
+  updateYear();
+});
 
 backButton.addEventListener("click", function () {
 
